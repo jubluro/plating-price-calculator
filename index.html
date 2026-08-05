@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>電鍍價格計算機</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    background: #f4f5f7;
+    color: #222;
+    max-width: 560px;
+    margin: 40px auto;
+    padding: 0 16px;
+  }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+  p.sub { color: #666; font-size: 14px; margin-top: 0; margin-bottom: 20px; }
+
+  .tab-switch {
+    display: flex;
+    background: #e7e8eb;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 12px;
+  }
+  .tab-switch button {
+    flex: 1;
+    padding: 10px 4px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    color: #555;
+  }
+  .tab-switch button.active {
+    background: #fff;
+    color: #111;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  .mode-switch {
+    display: flex;
+    background: #eef0f7;
+    border-radius: 10px;
+    padding: 3px;
+    margin-bottom: 20px;
+  }
+  .mode-switch button {
+    flex: 1;
+    padding: 8px 4px;
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    font-size: 13px;
+    cursor: pointer;
+    color: #556;
+  }
+  .mode-switch button.active {
+    background: #fff;
+    color: #2a4fd8;
+    font-weight: 600;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 15px;
+    border: 1px solid #d5d7dc;
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+  }
+  .field input:focus, .field select:focus { border-color: #4a7dff; }
+
+  .hint { font-size: 12px; color: #999; margin-top: 4px; }
+
+  .result-box {
+    margin-top: 24px;
+    padding: 18px;
+    background: #f0f4ff;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .result-box .label { font-size: 13px; color: #555; margin-bottom: 4px; }
+  .result-box .value { font-size: 30px; font-weight: 700; color: #2a4fd8; }
+  .result-box .unit { font-size: 14px; color: #667; margin-left: 4px; }
+
+  .breakdown {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #666;
+    border-top: 1px dashed #d5d7dc;
+    padding-top: 10px;
+    line-height: 1.8;
+    text-align: left;
+  }
+  .breakdown span.num { color: #222; font-weight: 600; }
+
+  .formula-note {
+    margin-top: 20px;
+    font-size: 12px;
+    color: #999;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+  <h1>電鍍價格計算機</h1>
+  <p class="sub">輸入參數，自動計算電鍍報價</p>
+
+  <div class="card" style="margin-bottom: 12px;">
+    <div class="field" style="margin-bottom: 12px;">
+      <label for="customerName">客戶名稱</label>
+      <input type="text" id="customerName" placeholder="請輸入客戶名稱">
+    </div>
+    <div class="field" style="margin-bottom: 0;">
+      <label for="partNumber">料號</label>
+      <input type="text" id="partNumber" placeholder="請輸入料號">
+    </div>
+  </div>
+
+  <div class="tab-switch">
+    <button id="tabContinuous" class="active" onclick="setType('continuous')">連續鍍</button>
+    <button id="tabHanging" onclick="setType('hanging')">掛鍍</button>
+    <button id="tabBarrel" onclick="setType('barrel')">滾鍍</button>
+  </div>
+
+  <div class="mode-switch">
+    <button id="btnFixed" class="active" onclick="setProfitMode('fixed')">獲利金額（固定金額）</button>
+    <button id="btnPercent" onclick="setProfitMode('percent')">獲利百分比</button>
+  </div>
+
+  <div class="card">
+
+    <!-- 連續鍍 / 掛鍍 共用欄位 -->
+    <div id="areaFieldWrap" class="field">
+      <label for="area">表面積</label>
+      <input type="number" id="area" placeholder="請輸入表面積" step="any">
+    </div>
+
+    <!-- 滾鍍專用欄位 -->
+    <div id="barrelFields" style="display:none;">
+      <div class="field">
+        <label for="material">材料</label>
+        <select id="material" onchange="onMaterialChange()">
+          <option value="8.96">銅（密度 8.96 g/cm³）</option>
+          <option value="2.70">鋁（密度 2.70 g/cm³）</option>
+          <option value="7.87">鐵（密度 7.87 g/cm³）</option>
+          <option value="7.93">不鏽鋼（密度 7.93 g/cm³）</option>
+          <option value="custom">自訂密度...</option>
+        </select>
+      </div>
+      <div class="field" id="customDensityField" style="display:none;">
+        <label for="customDensity">自訂密度 (g/cm³)</label>
+        <input type="number" id="customDensity" placeholder="請輸入密度" step="any">
+      </div>
+      <div class="field">
+        <label for="volume">單件體積 (mm³)</label>
+        <input type="number" id="volume" placeholder="請輸入單件體積" step="any">
+        <div class="hint" id="weightHint"></div>
+      </div>
+      <div class="field">
+        <label for="areaPcs">單件表面積</label>
+        <input type="number" id="areaPcs" placeholder="請輸入單件表面積" step="any">
+      </div>
+      <div class="field">
+        <label for="hourlyLaborBarrel">每小時人工</label>
+        <input type="number" id="hourlyLaborBarrel" value="3000" step="any">
+      </div>
+      <div class="field">
+        <label for="barrelsPerHour">每小時幾籠</label>
+        <input type="number" id="barrelsPerHour" placeholder="請輸入每小時幾籠" step="any">
+        <div class="hint" id="barrelLaborCalcHint"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="goldPrice">金鹽價格</label>
+      <input type="number" id="goldPrice" placeholder="請輸入金鹽價格" step="any">
+    </div>
+
+    <div class="field">
+      <label for="thickness">鍍層厚度</label>
+      <input type="number" id="thickness" placeholder="請輸入鍍層厚度" step="any">
+    </div>
+
+    <!-- 連續鍍：人工成本改由公式計算 -->
+    <div id="continuousLaborFields" style="display:none;">
+      <div class="field">
+        <label for="hourlyLabor">每小時人工</label>
+        <input type="number" id="hourlyLabor" value="3000" step="any">
+      </div>
+      <div class="field">
+        <label for="rpm">轉速</label>
+        <input type="number" id="rpm" placeholder="請輸入轉速" step="any">
+      </div>
+      <div class="field">
+        <label for="pitch">pitch</label>
+        <input type="number" id="pitch" placeholder="請輸入 pitch" step="any">
+        <div class="hint" id="laborCalcHint"></div>
+      </div>
+    </div>
+
+    <!-- 掛鍍：人工成本改由公式計算 -->
+    <div id="hangingLaborFields" style="display:none;">
+      <div class="field">
+        <label for="hourlyLaborHang">每小時人工</label>
+        <input type="number" id="hourlyLaborHang" value="3000" step="any">
+      </div>
+      <div class="field">
+        <label for="lengthDim">長</label>
+        <input type="number" id="lengthDim" placeholder="請輸入長邊尺寸" step="any">
+      </div>
+      <div class="field">
+        <label for="widthDim">短</label>
+        <input type="number" id="widthDim" placeholder="請輸入短邊尺寸" step="any">
+        <div class="hint" id="pcsPerRackHint"></div>
+      </div>
+      <div class="field">
+        <label for="racksPerHour">每小時鍍幾掛</label>
+        <input type="number" id="racksPerHour" placeholder="請輸入每小時鍍幾掛" step="any">
+      </div>
+      <div class="field">
+        <label for="racksPerBatch">每次掛數</label>
+        <input type="number" id="racksPerBatch" placeholder="請輸入每次掛數" step="any">
+        <div class="hint" id="hangLaborCalcHint"></div>
+      </div>
+    </div>
+
+    <div class="field" id="laborFieldWrap" style="display:none;">
+      <label for="labor" id="laborLabel">人工成本</label>
+      <input type="number" id="labor" placeholder="請輸入人工成本" step="any">
+    </div>
+
+    <div class="field" id="profitFixedField">
+      <label for="profitAmount" id="profitAmountLabel">獲利金額</label>
+      <input type="number" id="profitAmount" placeholder="請輸入獲利金額" step="any">
+    </div>
+
+    <div class="field" id="profitPercentField" style="display:none;">
+      <label for="profitPercent">獲利百分比 (%)</label>
+      <input type="number" id="profitPercent" placeholder="例如：20 代表 20%" step="any">
+      <div class="hint">套用於「材料成本 + 人工成本」之總和</div>
+    </div>
+
+    <div class="result-box">
+      <div class="label" id="resultLabel">最終報價</div>
+      <div><span class="value" id="finalPrice">0</span><span class="unit" id="resultUnit"></span></div>
+      <div class="breakdown" id="breakdown"></div>
+    </div>
+
+    <button id="saveBtn" onclick="saveToSheet()" style="width: 100%; margin-top: 16px; padding: 12px; font-size: 15px; border: none; border-radius: 8px; background: #2a4fd8; color: #fff; cursor: pointer; font-weight: 600;">儲存到 Google Sheet</button>
+    <div id="saveStatus" style="text-align: center; font-size: 13px; margin-top: 8px; color: #666;"></div>
+  </div>
+
+  <div class="formula-note" id="formulaNote"></div>
+
+<script>
+let plateType = 'continuous'; // continuous | hanging | barrel
+let profitMode = 'fixed'; // fixed | percent
+
+const formulaNotes = {
+  continuous: '材料成本 = 表面積 × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍層厚度<br>人工成本 = 每小時人工 ÷ (轉速 × 0.3 × 60 ÷ pitch)',
+  hanging: '材料成本 = 表面積 × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍層厚度 ÷ 1000<br>長邊數量 = floor(300÷(長+10))；短邊數量 = floor(150÷(短+10))；每掛pcs數 = 長邊數量 × 短邊數量<br>人工成本 = 每小時人工 ÷ (每掛pcs數 × 每小時鍍幾掛 × 每次掛數)',
+  barrel: '單件重量(g) = 密度 × 單件體積(mm³) ÷ 1000；pcs/kg = ceil(1000 ÷ 單件重量)（無條件進位）<br>單件材料成本 = 單件表面積 × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍層厚度 ÷ 1000<br>材料成本 = pcs/kg × 單件材料成本<br>人工成本 = 每小時人工 ÷ 每小時幾籠 ÷ pcs/kg'
+};
+
+function setType(t) {
+  plateType = t;
+  document.getElementById('tabContinuous').classList.toggle('active', t === 'continuous');
+  document.getElementById('tabHanging').classList.toggle('active', t === 'hanging');
+  document.getElementById('tabBarrel').classList.toggle('active', t === 'barrel');
+
+  document.getElementById('areaFieldWrap').style.display = (t === 'barrel') ? 'none' : 'block';
+  document.getElementById('barrelFields').style.display = (t === 'barrel') ? 'block' : 'none';
+
+  document.getElementById('continuousLaborFields').style.display = (t === 'continuous') ? 'block' : 'none';
+  document.getElementById('hangingLaborFields').style.display = (t === 'hanging') ? 'block' : 'none';
+
+  document.getElementById('resultUnit').textContent = (t === 'barrel') ? ' / kg' : '';
+  document.getElementById('laborLabel').textContent = (t === 'barrel') ? '人工成本 (每kg)' : '人工成本';
+  document.getElementById('profitAmountLabel').textContent = (t === 'barrel') ? '獲利金額 (每kg)' : '獲利金額';
+
+  document.getElementById('formulaNote').innerHTML =
+    (profitMode === 'fixed'
+      ? formulaNotes[t] + '<br>最終價格 = 材料成本 + 人工成本 + 獲利金額'
+      : formulaNotes[t] + '<br>最終價格 = (材料成本 + 人工成本) × (1 + 獲利百分比 ÷ 100)');
+
+  calculate();
+}
+
+function setProfitMode(m) {
+  profitMode = m;
+  document.getElementById('btnFixed').classList.toggle('active', m === 'fixed');
+  document.getElementById('btnPercent').classList.toggle('active', m === 'percent');
+  document.getElementById('profitFixedField').style.display = m === 'fixed' ? 'block' : 'none';
+  document.getElementById('profitPercentField').style.display = m === 'percent' ? 'block' : 'none';
+  setType(plateType); // refresh formula note
+}
+
+function onMaterialChange() {
+  const sel = document.getElementById('material').value;
+  document.getElementById('customDensityField').style.display = (sel === 'custom') ? 'block' : 'none';
+  calculate();
+}
+
+function getDensity() {
+  const sel = document.getElementById('material').value;
+  if (sel === 'custom') {
+    return parseFloat(document.getElementById('customDensity').value) || 0;
+  }
+  return parseFloat(sel) || 0;
+}
+
+function fmt(n, digits) {
+  if (!isFinite(n)) return '0';
+  return n.toLocaleString('zh-TW', { maximumFractionDigits: digits !== undefined ? digits : 2, minimumFractionDigits: 0 });
+}
+
+function calculate() {
+  const goldPrice = parseFloat(document.getElementById('goldPrice').value) || 0;
+  const thickness = parseFloat(document.getElementById('thickness').value) || 0;
+
+  let labor = 0;
+  let materialCost = 0;
+  let breakdownExtra = '';
+
+  if (plateType === 'continuous') {
+    const area = parseFloat(document.getElementById('area').value) || 0;
+    materialCost = area * 0.1 * 0.0049 * goldPrice * 1.47 * thickness;
+
+    const hourlyLabor = parseFloat(document.getElementById('hourlyLabor').value) || 0;
+    const rpm = parseFloat(document.getElementById('rpm').value) || 0;
+    const pitch = parseFloat(document.getElementById('pitch').value) || 0;
+    const throughput = pitch > 0 ? (rpm * 0.3 * 60 / pitch) : 0;
+    labor = throughput > 0 ? hourlyLabor / throughput : 0;
+
+    document.getElementById('laborCalcHint').textContent =
+      throughput > 0 ? `產能約 ${fmt(throughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
+  } else if (plateType === 'hanging') {
+    const hourlyLaborHang = parseFloat(document.getElementById('hourlyLaborHang').value) || 0;
+    const lengthDim = parseFloat(document.getElementById('lengthDim').value) || 0;
+    const widthDim = parseFloat(document.getElementById('widthDim').value) || 0;
+    const lengthCount = (lengthDim + 10) > 0 ? Math.floor(300 / (lengthDim + 10)) : 0;
+    const widthCount = (widthDim + 10) > 0 ? Math.floor(150 / (widthDim + 10)) : 0;
+    const pcsPerRack = lengthCount * widthCount;
+    const racksPerHour = parseFloat(document.getElementById('racksPerHour').value) || 0;
+    const racksPerBatch = parseFloat(document.getElementById('racksPerBatch').value) || 0;
+    const hangThroughput = pcsPerRack * racksPerHour * racksPerBatch;
+    labor = hangThroughput > 0 ? hourlyLaborHang / hangThroughput : 0;
+
+    document.getElementById('pcsPerRackHint').textContent =
+      pcsPerRack > 0 ? `長邊數量 ${fmt(lengthCount, 0)} × 短邊數量 ${fmt(widthCount, 0)} = 每掛 ${fmt(pcsPerRack, 0)} pcs` : '';
+
+    document.getElementById('hangLaborCalcHint').textContent =
+      hangThroughput > 0 ? `每小時產能約 ${fmt(hangThroughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
+  } else if (plateType === 'barrel') {
+    const density = getDensity();
+    const volume = parseFloat(document.getElementById('volume').value) || 0;
+    const areaPcs = parseFloat(document.getElementById('areaPcs').value) || 0;
+    const hourlyLaborBarrel = parseFloat(document.getElementById('hourlyLaborBarrel').value) || 0;
+    const barrelsPerHour = parseFloat(document.getElementById('barrelsPerHour').value) || 0;
+
+    const unitWeightG = density * volume / 1000; // volume in mm3 -> cm3 conversion
+    const pcsPerKg = unitWeightG > 0 ? Math.ceil(1000 / unitWeightG) : 0;
+    const unitMaterialCost = areaPcs * 0.1 * 0.0049 * goldPrice * 1.47 * thickness / 1000;
+    materialCost = pcsPerKg * unitMaterialCost;
+    labor = (barrelsPerHour > 0 && pcsPerKg > 0) ? (hourlyLaborBarrel / barrelsPerHour) / pcsPerKg : 0;
+
+    document.getElementById('weightHint').textContent =
+      unitWeightG > 0 ? `單件重量約 ${fmt(unitWeightG, 3)} g，約 ${fmt(pcsPerKg, 0)} pcs/kg` : '';
+
+    document.getElementById('barrelLaborCalcHint').textContent =
+      (barrelsPerHour > 0 && pcsPerKg > 0) ? `人工成本 ${fmt(labor, 4)}` : '';
+
+    breakdownExtra = `
+      單件重量：<span class="num">${fmt(unitWeightG, 3)} g</span><br>
+      每kg件數：<span class="num">${fmt(pcsPerKg, 0)} pcs</span><br>
+      單件材料成本：<span class="num">${fmt(unitMaterialCost, 4)}</span><br>
+    `;
+  }
+
+  if (plateType === 'hanging') {
+    const area = parseFloat(document.getElementById('area').value) || 0;
+    materialCost = area * 0.1 * 0.0049 * goldPrice * 1.47 * thickness / 1000;
+  }
+
+  let finalPrice = 0;
+  let breakdownHtml = breakdownExtra;
+
+  const goldConsumption = goldPrice > 0 ? materialCost / goldPrice / 1.47 : 0;
+  const goldConsumptionHtml = `耗金量：<span class="num">${fmt(goldConsumption, 4)}</span><br>`;
+
+  if (profitMode === 'fixed') {
+    const profitAmount = parseFloat(document.getElementById('profitAmount').value) || 0;
+    finalPrice = materialCost + labor + profitAmount;
+    const profitPercentDisplay = finalPrice > 0 ? (profitAmount / finalPrice * 100) : 0;
+    breakdownHtml += `
+      材料成本：<span class="num">${fmt(materialCost)}</span><br>
+      ${goldConsumptionHtml}
+      人工成本：<span class="num">${fmt(labor)}</span><br>
+      獲利金額：<span class="num">${fmt(profitAmount)}</span><br>
+      毛利率：<span class="num">${fmt(profitPercentDisplay, 1)}%</span>
+    `;
+  } else {
+    const profitPercent = parseFloat(document.getElementById('profitPercent').value) || 0;
+    const subtotal = materialCost + labor;
+    finalPrice = subtotal * (1 + profitPercent / 100);
+    breakdownHtml += `
+      材料成本：<span class="num">${fmt(materialCost)}</span><br>
+      ${goldConsumptionHtml}
+      人工成本：<span class="num">${fmt(labor)}</span><br>
+      小計（材料+人工）：<span class="num">${fmt(subtotal)}</span><br>
+      獲利百分比：<span class="num">${fmt(profitPercent)}%</span>
+    `;
+  }
+
+  document.getElementById('finalPrice').textContent = fmt(finalPrice);
+  document.getElementById('breakdown').innerHTML = breakdownHtml;
+
+  lastResult = {
+    plateType: ({continuous: '連續鍍', hanging: '掛鍍', barrel: '滾鍍'})[plateType],
+    materialCost: Math.round(materialCost * 100) / 100,
+    labor: Math.round(labor * 100) / 100,
+    profitDisplay: profitMode === 'fixed'
+      ? (parseFloat(document.getElementById('profitAmount').value) || 0)
+      : (parseFloat(document.getElementById('profitPercent').value) || 0) + '%',
+    finalPrice: Math.round(finalPrice * 100) / 100,
+    goldConsumption: Math.round(goldConsumption * 10000) / 10000
+  };
+}
+
+let lastResult = {};
+
+const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycby8K4WufRG6_eD2Khorx8Yx6-Wk4ZL5eB_jRY0H24L_cHsa4r_LK3q3KPR6zBES-3g/exec';
+
+async function saveToSheet() {
+  const statusEl = document.getElementById('saveStatus');
+  const customerName = document.getElementById('customerName').value.trim();
+  const partNumber = document.getElementById('partNumber').value.trim();
+
+  if (WEBAPP_URL.indexOf('PASTE_YOUR') === 0) {
+    statusEl.textContent = '尚未設定 Google Sheet 網址,請先完成 Apps Script 部署';
+    statusEl.style.color = '#c0392b';
+    return;
+  }
+  if (!customerName || !partNumber) {
+    statusEl.textContent = '請填寫客戶名稱與料號';
+    statusEl.style.color = '#c0392b';
+    return;
+  }
+
+  statusEl.textContent = '儲存中...';
+  statusEl.style.color = '#666';
+
+  const payload = Object.assign({ customerName, partNumber }, lastResult);
+
+  try {
+    await fetch(WEBAPP_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(payload)
+    });
+    statusEl.textContent = '已儲存到 Google Sheet';
+    statusEl.style.color = '#0f6e56';
+  } catch (err) {
+    statusEl.textContent = '儲存失敗：' + err.message;
+    statusEl.style.color = '#c0392b';
+  }
+}
+
+document.querySelectorAll('input, select').forEach(el => {
+  el.addEventListener('input', calculate);
+  el.addEventListener('change', calculate);
+});
+
+setType('continuous');
+calculate();
+</script>
+
+</body>
+</html>
