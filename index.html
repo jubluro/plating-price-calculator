@@ -193,6 +193,34 @@
           <input type="number" id="faces4" placeholder="幾面" step="any">
         </div>
       </div>
+      <div class="field" style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label for="tapeLength1">料帶面積1 長</label>
+          <input type="number" id="tapeLength1" placeholder="長" step="any">
+        </div>
+        <div style="flex:1;">
+          <label for="tapeWidth1">寬</label>
+          <input type="number" id="tapeWidth1" placeholder="寬" step="any">
+        </div>
+        <div style="flex:1;">
+          <label for="tapeFaces1">幾面</label>
+          <input type="number" id="tapeFaces1" placeholder="幾面" step="any">
+        </div>
+      </div>
+      <div class="field" style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label for="tapeLength2">料帶面積2 長</label>
+          <input type="number" id="tapeLength2" placeholder="長" step="any">
+        </div>
+        <div style="flex:1;">
+          <label for="tapeWidth2">寬</label>
+          <input type="number" id="tapeWidth2" placeholder="寬" step="any">
+        </div>
+        <div style="flex:1;">
+          <label for="tapeFaces2">幾面</label>
+          <input type="number" id="tapeFaces2" placeholder="幾面" step="any">
+        </div>
+      </div>
     </div>
 
     <!-- 滾鍍專用欄位 -->
@@ -423,6 +451,16 @@ function getTotalArea(prefix) {
     const f = parseFloat(document.getElementById(facesId).value) || 0;
     total += a * f;
   }
+
+  if (prefix === 'area') {
+    for (let i = 1; i <= 2; i++) {
+      const len = parseFloat(document.getElementById('tapeLength' + i).value) || 0;
+      const wid = parseFloat(document.getElementById('tapeWidth' + i).value) || 0;
+      const f = parseFloat(document.getElementById('tapeFaces' + i).value) || 0;
+      total += len * wid * f;
+    }
+  }
+
   return total;
 }
 
