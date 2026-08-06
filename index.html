@@ -129,7 +129,8 @@
   <div class="card" style="margin-bottom: 12px;">
     <div class="field" style="margin-bottom: 12px;">
       <label for="customerName">客戶名稱</label>
-      <input type="text" id="customerName" placeholder="請輸入客戶名稱">
+      <input type="text" id="customerName" list="customerList" placeholder="請輸入或選擇客戶名稱">
+      <datalist id="customerList"></datalist>
     </div>
     <div class="field" style="margin-bottom: 0;">
       <label for="partNumber">料號</label>
@@ -596,6 +597,7 @@ async function saveToSheet() {
     if (result.status === 'ok') {
       statusEl.textContent = `已儲存到 Google Sheet（第 ${result.quoteNumber} 次報價）`;
       statusEl.style.color = '#0f6e56';
+      loadCustomerList();
     } else {
       statusEl.textContent = '儲存失敗：' + (result.message || '未知錯誤');
       statusEl.style.color = '#c0392b';
@@ -606,12 +608,32 @@ async function saveToSheet() {
   }
 }
 
+async function loadCustomerList() {
+  if (WEBAPP_URL.indexOf('PASTE_YOUR') === 0) return;
+  try {
+    const res = await fetch(WEBAPP_URL, { method: 'GET' });
+    const result = await res.json();
+    if (result.status === 'ok' && Array.isArray(result.customers)) {
+      const datalist = document.getElementById('customerList');
+      datalist.innerHTML = '';
+      result.customers.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        datalist.appendChild(opt);
+      });
+    }
+  } catch (err) {
+    // 讀取客戶清單失敗時不影響其他功能，靜默略過
+  }
+}
+
 document.querySelectorAll('input, select').forEach(el => {
   el.addEventListener('input', calculate);
   el.addEventListener('change', calculate);
 });
 
 setType('continuous');
+loadCustomerList();
 calculate();
 </script>
 
