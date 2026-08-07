@@ -64,6 +64,13 @@
     font-weight: 600;
   }
 
+  .fixed-profit-input-btn.active {
+    background: #2a4fd8 !important;
+    color: #fff !important;
+    border-color: #2a4fd8 !important;
+    font-weight: 600;
+  }
+
   .card {
     background: #fff;
     border-radius: 12px;
@@ -256,8 +263,19 @@
     </div>
 
     <div class="field" id="profitFixedField">
-      <label for="profitAmount" id="profitAmountLabel">獲利金額</label>
-      <input type="number" id="profitAmount" placeholder="請輸入獲利金額" step="any">
+      <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <button type="button" id="btnProfitByAmount" class="fixed-profit-input-btn active" onclick="setFixedProfitInputMode('amount')" style="flex:1; padding:8px; font-size:13px; border:1px solid #d5d7dc; border-radius:8px; background:#fff; cursor:pointer;">輸入獲利金額</button>
+        <button type="button" id="btnProfitByMargin" class="fixed-profit-input-btn" onclick="setFixedProfitInputMode('margin')" style="flex:1; padding:8px; font-size:13px; border:1px solid #d5d7dc; border-radius:8px; background:#fff; cursor:pointer;">輸入毛利率</button>
+      </div>
+      <div id="profitAmountInputWrap">
+        <label for="profitAmount" id="profitAmountLabel">獲利金額</label>
+        <input type="number" id="profitAmount" placeholder="請輸入獲利金額" step="any">
+      </div>
+      <div id="profitMarginInputWrap" style="display:none;">
+        <label for="profitMarginTarget">毛利率 (%)</label>
+        <input type="number" id="profitMarginTarget" placeholder="例如：30 代表 30%" step="any">
+        <div class="hint">毛利率 = 獲利金額 ÷ 最終報價 × 100%，系統會自動反推獲利金額</div>
+      </div>
     </div>
 
     <div class="field" id="profitPercentField" style="display:none;">
@@ -330,6 +348,17 @@ function setProfitMode(m) {
   document.getElementById('profitFixedField').style.display = m === 'fixed' ? 'block' : 'none';
   document.getElementById('profitPercentField').style.display = m === 'percent' ? 'block' : 'none';
   setType(plateType); // refresh formula note
+}
+
+let fixedProfitInputMode = 'amount'; // amount | margin
+
+function setFixedProfitInputMode(m) {
+  fixedProfitInputMode = m;
+  document.getElementById('btnProfitByAmount').classList.toggle('active', m === 'amount');
+  document.getElementById('btnProfitByMargin').classList.toggle('active', m === 'margin');
+  document.getElementById('profitAmountInputWrap').style.display = m === 'amount' ? 'block' : 'none';
+  document.getElementById('profitMarginInputWrap').style.display = m === 'margin' ? 'block' : 'none';
+  calculate();
 }
 
 function onMaterialChange() {
@@ -518,6 +547,7 @@ function calculate() {
   let totalArea = 0;
   let hourlyCapacity = 0;
   let hourlyCapacityLabel = 'pcs/hr';
+  let hourlyOutputRate = 0;
 
   if (plateType === 'continuous') {
     totalArea = getTotalArea('area');
@@ -530,6 +560,7 @@ function calculate() {
     const throughput = pitch > 0 ? (rpm * 0.3 * 60 / pitch) : 0;
     labor = throughput > 0 ? hourlyLabor / throughput : 0;
     hourlyCapacity = throughput;
+    hourlyOutputRate = throughput;
 
     document.getElementById('laborCalcHint').textContent =
       throughput > 0 ? `產能約 ${fmt(throughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
@@ -546,6 +577,7 @@ function calculate() {
     const hangThroughput = pcsPerRack * racksPerHour * racksPerBatch;
     labor = hangThroughput > 0 ? hourlyLaborHang / hangThroughput : 0;
     hourlyCapacity = hangThroughput;
+    hourlyOutputRate = hangThroughput;
 
     document.getElementById('pcsPerRackHint').textContent =
       pcsPerRack > 0 ? `長邊數量 ${fmt(lengthCount, 0)} × 短邊數量 ${fmt(widthCount, 0)} = 每掛 ${fmt(pcsPerRack, 0)} pcs` : '';
@@ -565,6 +597,7 @@ function calculate() {
     materialCost = pcsPerKg * unitMaterialCost;
     labor = (barrelsPerHour > 0 && pcsPerKg > 0) ? (hourlyLaborBarrel / barrelsPerHour) / pcsPerKg : 0;
     hourlyCapacity = barrelsPerHour * pcsPerKg;
+    hourlyOutputRate = barrelsPerHour; // 材料成本/獲利皆以每kg計算，換算每小時獲利要用kg/hr
     totalArea = areaPcs;
 
     document.getElementById('weightHint').textContent =
@@ -586,13 +619,25 @@ function calculate() {
 
   let finalPrice = 0;
   let breakdownHtml = breakdownExtra;
+  let profitAmountFinal = 0;
 
   const goldConsumption = goldPrice > 0 ? materialCost / goldPrice / 1.47 : 0;
   const goldConsumptionHtml = `耗金量：<span class="num">${fmt(goldConsumption, 4)}</span><br>`;
 
   if (profitMode === 'fixed') {
-    const profitAmount = parseFloat(document.getElementById('profitAmount').value) || 0;
-    finalPrice = materialCost + labor + profitAmount;
+    const subtotal = materialCost + labor;
+    let profitAmount = 0;
+
+    if (fixedProfitInputMode === 'margin') {
+      const marginTarget = parseFloat(document.getElementById('profitMarginTarget').value) || 0;
+      finalPrice = (marginTarget < 100) ? subtotal / (1 - marginTarget / 100) : subtotal;
+      profitAmount = finalPrice - subtotal;
+    } else {
+      profitAmount = parseFloat(document.getElementById('profitAmount').value) || 0;
+      finalPrice = subtotal + profitAmount;
+    }
+    profitAmountFinal = profitAmount;
+
     const profitPercentDisplay = finalPrice > 0 ? (profitAmount / finalPrice * 100) : 0;
     breakdownHtml += `
       材料成本：<span class="num">${fmt(materialCost)}</span><br>
@@ -621,10 +666,14 @@ function calculate() {
     ? `調整後報價：<span class="num">${fmt(adjustedPrice)}</span><br>調整後毛利率：<span class="num">${fmt(adjustedMargin, 1)}%</span><br>`
     : '';
 
+  const profitValue = finalPrice - materialCost - labor;
+  const hourlyProfit = profitValue * hourlyOutputRate;
+
   breakdownHtml += `
     <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #d5d7dc;">
       總面積：<span class="num">${fmt(totalArea)}</span><br>
       每小時產能：<span class="num">${fmt(hourlyCapacity, 2)} ${hourlyCapacityLabel}</span><br>
+      每小時獲利金額：<span class="num">${fmt(hourlyProfit, 2)}</span><br>
       ${adjustedHtml}
     </div>
   `;
@@ -637,7 +686,7 @@ function calculate() {
     materialCost: Math.round(materialCost * 100) / 100,
     labor: Math.round(labor * 100) / 100,
     profitDisplay: profitMode === 'fixed'
-      ? (parseFloat(document.getElementById('profitAmount').value) || 0)
+      ? Math.round(profitAmountFinal * 100) / 100
       : (parseFloat(document.getElementById('profitPercent').value) || 0) + '%',
     finalPrice: Math.round(finalPrice * 100) / 100,
     goldConsumption: Math.round(goldConsumption * 10000) / 10000
