@@ -151,76 +151,21 @@
 
   <div class="card">
 
-    <!-- 連續鍍 / 掛鍍 共用欄位：表面積拆成4組 -->
+    <div class="field" id="singleThicknessField">
+      <label for="thickness">鍍金厚度</label>
+      <input type="number" id="thickness" placeholder="請輸入鍍金厚度" step="any">
+    </div>
+
+    <div id="dualThicknessFields" style="display:none;">
+      <div id="thicknessRowsContainer"></div>
+      <button type="button" onclick="addThicknessRow()" style="width:100%; padding:9px; margin-bottom:8px; border:1px dashed #b7bdd0; border-radius:8px; background:#f7f8fb; color:#4a5573; font-size:13px; cursor:pointer;">+ 新增鍍金厚度</button>
+      <div class="hint" style="margin-bottom: 16px;">在下方各面積欄位選擇要套用哪一種鍍金厚度</div>
+    </div>
+
+    <!-- 連續鍍 / 掛鍍 共用欄位：表面積動態新增 -->
     <div id="areaFieldWrap">
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="area1">面積1</label>
-          <input type="number" id="area1" placeholder="面積1" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="faces1">幾面</label>
-          <input type="number" id="faces1" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="area2">面積2</label>
-          <input type="number" id="area2" placeholder="面積2" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="faces2">幾面</label>
-          <input type="number" id="faces2" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="area3">面積3</label>
-          <input type="number" id="area3" placeholder="面積3" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="faces3">幾面</label>
-          <input type="number" id="faces3" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="area4">面積4</label>
-          <input type="number" id="area4" placeholder="面積4" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="faces4">幾面</label>
-          <input type="number" id="faces4" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:1;">
-          <label for="tapeLength1">料帶面積1 長</label>
-          <input type="number" id="tapeLength1" placeholder="長" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="tapeWidth1">寬</label>
-          <input type="number" id="tapeWidth1" placeholder="寬" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="tapeFaces1">幾面</label>
-          <input type="number" id="tapeFaces1" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:1;">
-          <label for="tapeLength2">料帶面積2 長</label>
-          <input type="number" id="tapeLength2" placeholder="長" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="tapeWidth2">寬</label>
-          <input type="number" id="tapeWidth2" placeholder="寬" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="tapeFaces2">幾面</label>
-          <input type="number" id="tapeFaces2" placeholder="幾面" step="any">
-        </div>
-      </div>
+      <div id="areaRowsContainer"></div>
+      <button type="button" onclick="addAreaRow('areaRowsContainer')" style="width:100%; padding:9px; margin-bottom:16px; border:1px dashed #b7bdd0; border-radius:8px; background:#f7f8fb; color:#4a5573; font-size:13px; cursor:pointer;">+ 新增面積</button>
     </div>
 
     <!-- 滾鍍專用欄位 -->
@@ -244,46 +189,8 @@
         <input type="number" id="volume" placeholder="請輸入單件體積" step="any">
         <div class="hint" id="weightHint"></div>
       </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="areaPcs1">單件面積1</label>
-          <input type="number" id="areaPcs1" placeholder="面積1" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="facesPcs1">幾面</label>
-          <input type="number" id="facesPcs1" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="areaPcs2">單件面積2</label>
-          <input type="number" id="areaPcs2" placeholder="面積2" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="facesPcs2">幾面</label>
-          <input type="number" id="facesPcs2" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="areaPcs3">單件面積3</label>
-          <input type="number" id="areaPcs3" placeholder="面積3" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="facesPcs3">幾面</label>
-          <input type="number" id="facesPcs3" placeholder="幾面" step="any">
-        </div>
-      </div>
-      <div class="field" style="display:flex; gap:8px;">
-        <div style="flex:2;">
-          <label for="areaPcs4">單件面積4</label>
-          <input type="number" id="areaPcs4" placeholder="面積4" step="any">
-        </div>
-        <div style="flex:1;">
-          <label for="facesPcs4">幾面</label>
-          <input type="number" id="facesPcs4" placeholder="幾面" step="any">
-        </div>
-      </div>
+      <div id="areaPcsRowsContainer"></div>
+      <button type="button" onclick="addAreaRow('areaPcsRowsContainer')" style="width:100%; padding:9px; margin-bottom:16px; border:1px dashed #b7bdd0; border-radius:8px; background:#f7f8fb; color:#4a5573; font-size:13px; cursor:pointer;">+ 新增面積</button>
       <div class="field">
         <label for="hourlyLaborBarrel">每小時人工</label>
         <input type="number" id="hourlyLaborBarrel" value="3000" step="any">
@@ -298,11 +205,6 @@
     <div class="field">
       <label for="goldPrice">金鹽價格</label>
       <input type="number" id="goldPrice" placeholder="請輸入金鹽價格" step="any">
-    </div>
-
-    <div class="field">
-      <label for="thickness">鍍層厚度</label>
-      <input type="number" id="thickness" placeholder="請輸入鍍層厚度" step="any">
     </div>
 
     <!-- 連續鍍：人工成本改由公式計算 -->
@@ -386,9 +288,9 @@ let plateType = 'continuous'; // continuous | hanging | barrel
 let profitMode = 'fixed'; // fixed | percent
 
 const formulaNotes = {
-  continuous: '材料成本 = 表面積 × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍層厚度<br>人工成本 = 每小時人工 ÷ (轉速 × 0.3 × 60 ÷ pitch)',
-  hanging: '材料成本 = 表面積 × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍層厚度 ÷ 1000<br>長邊數量 = floor(300÷(長+10))；短邊數量 = floor(150÷(短+10))；每掛pcs數 = 長邊數量 × 短邊數量<br>人工成本 = 每小時人工 ÷ (每掛pcs數 × 每小時鍍幾掛 × 每次掛數)',
-  barrel: '單件重量(g) = 密度 × 單件體積(mm³) ÷ 1000；pcs/kg = ceil(1000 ÷ 單件重量)（無條件進位）<br>單件材料成本 = 單件表面積 × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍層厚度 ÷ 1000<br>材料成本 = pcs/kg × 單件材料成本<br>人工成本 = 每小時人工 ÷ 每小時幾籠 ÷ pcs/kg'
+  continuous: '材料成本 = Σ(長×寬×幾面×套用的鍍金厚度) × 0.1 × 0.0049 × 金鹽價格 × 1.47（每組面積可分別套用厚度1或厚度2）<br>人工成本 = 每小時人工 ÷ (轉速 × 0.3 × 60 ÷ pitch)',
+  hanging: '材料成本 = Σ(長×寬×幾面) × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍金厚度 ÷ 1000<br>長邊數量 = floor(300÷(長+10))；短邊數量 = floor(150÷(短+10))；每掛pcs數 = 長邊數量 × 短邊數量<br>人工成本 = 每小時人工 ÷ (每掛pcs數 × 每小時鍍幾掛 × 每次掛數)',
+  barrel: '單件重量(g) = 密度 × 單件體積(mm³) ÷ 1000；pcs/kg = ceil(1000 ÷ 單件重量)（無條件進位）<br>單件材料成本 = Σ(長×寬×幾面) × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍金厚度 ÷ 1000<br>材料成本 = pcs/kg × 單件材料成本<br>人工成本 = 每小時人工 ÷ 每小時幾籠 ÷ pcs/kg'
 };
 
 function setType(t) {
@@ -402,6 +304,12 @@ function setType(t) {
 
   document.getElementById('continuousLaborFields').style.display = (t === 'continuous') ? 'block' : 'none';
   document.getElementById('hangingLaborFields').style.display = (t === 'hanging') ? 'block' : 'none';
+
+  document.getElementById('singleThicknessField').style.display = (t === 'continuous') ? 'none' : 'block';
+  document.getElementById('dualThicknessFields').style.display = (t === 'continuous') ? 'block' : 'none';
+  document.querySelectorAll('.thickness-sel-wrap').forEach(el => {
+    el.style.display = (t === 'continuous') ? 'block' : 'none';
+  });
 
   document.getElementById('resultUnit').textContent = (t === 'barrel') ? ' / kg' : '';
   document.getElementById('laborLabel').textContent = (t === 'barrel') ? '人工成本 (每kg)' : '人工成本';
@@ -443,23 +351,159 @@ function fmt(n, digits) {
   return n.toLocaleString('zh-TW', { maximumFractionDigits: digits !== undefined ? digits : 2, minimumFractionDigits: 0 });
 }
 
+let areaRowCounter = 0;
+let thicknessRowCounter = 0;
+
+function addThicknessRow() {
+  thicknessRowCounter++;
+  const container = document.getElementById('thicknessRowsContainer');
+
+  const row = document.createElement('div');
+  row.className = 'field thickness-row';
+  row.dataset.thicknessId = thicknessRowCounter;
+  row.style.display = 'flex';
+  row.style.gap = '8px';
+  row.style.alignItems = 'flex-end';
+
+  row.innerHTML = `
+    <div style="flex:1;">
+      <label class="thickness-row-label">鍍金厚度</label>
+      <input type="number" class="thickness-value-input" placeholder="厚度" step="any">
+    </div>
+    <div style="flex:0 0 auto;">
+      <button type="button" class="remove-thickness-row-btn" style="padding:10px 12px; border:1px solid #e2b4b4; border-radius:8px; background:#fdf2f2; color:#c0392b; cursor:pointer; font-size:14px;">×</button>
+    </div>
+  `;
+
+  container.appendChild(row);
+
+  row.querySelector('.remove-thickness-row-btn').addEventListener('click', () => {
+    if (container.children.length > 1) {
+      row.remove();
+      renumberThicknessRows();
+      refreshThicknessSelectors();
+      calculate();
+    }
+  });
+
+  renumberThicknessRows();
+  refreshThicknessSelectors();
+  calculate();
+}
+
+function renumberThicknessRows() {
+  const rows = document.querySelectorAll('#thicknessRowsContainer .thickness-row');
+  rows.forEach((row, idx) => {
+    row.querySelector('.thickness-row-label').textContent = '鍍金厚度' + (idx + 1);
+  });
+}
+
+function getThicknessList() {
+  return Array.from(document.querySelectorAll('#thicknessRowsContainer .thickness-row')).map((row, idx) => ({
+    id: row.dataset.thicknessId,
+    value: parseFloat(row.querySelector('.thickness-value-input').value) || 0,
+    label: '厚度' + (idx + 1)
+  }));
+}
+
+function refreshThicknessSelectors() {
+  const list = getThicknessList();
+  document.querySelectorAll('.thickness-sel').forEach(sel => {
+    const prevValue = sel.value;
+    sel.innerHTML = '';
+    list.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.label;
+      sel.appendChild(opt);
+    });
+    if (list.some(t => t.id === prevValue)) {
+      sel.value = prevValue;
+    } else if (list.length > 0) {
+      sel.value = list[0].id;
+    }
+  });
+}
+
+function addAreaRow(containerId, prefill) {
+  areaRowCounter++;
+  const container = document.getElementById(containerId);
+  const showThicknessSel = (containerId === 'areaRowsContainer' && plateType === 'continuous');
+  const label = (containerId === 'areaPcsRowsContainer') ? '單件' : '';
+
+  const row = document.createElement('div');
+  row.className = 'field area-row';
+  row.style.display = 'flex';
+  row.style.gap = '8px';
+  row.style.alignItems = 'flex-end';
+
+  row.innerHTML = `
+    <div style="flex:1;">
+      <label>${label}長</label>
+      <input type="number" class="length-input" placeholder="長" step="any">
+    </div>
+    <div style="flex:1;">
+      <label>寬</label>
+      <input type="number" class="width-input" placeholder="寬" step="any">
+    </div>
+    <div style="flex:1;">
+      <label>幾面</label>
+      <input type="number" class="faces-input" placeholder="幾面" step="any">
+    </div>
+    <div class="thickness-sel-wrap" style="flex:1; display:${showThicknessSel ? 'block' : 'none'};">
+      <label>套用厚度</label>
+      <select class="thickness-sel"></select>
+    </div>
+    <div style="flex:0 0 auto;">
+      <button type="button" class="remove-area-row-btn" style="padding:10px 12px; border:1px solid #e2b4b4; border-radius:8px; background:#fdf2f2; color:#c0392b; cursor:pointer; font-size:14px;">×</button>
+    </div>
+  `;
+
+  container.appendChild(row);
+
+  row.querySelector('.remove-area-row-btn').addEventListener('click', () => {
+    if (container.children.length > 1) {
+      row.remove();
+      calculate();
+    }
+  });
+
+  refreshThicknessSelectors();
+  calculate();
+}
+
+function getAreaRows(containerId) {
+  return Array.from(document.querySelectorAll('#' + containerId + ' .area-row'));
+}
+
 function getTotalArea(prefix) {
   let total = 0;
-  for (let i = 1; i <= 4; i++) {
-    const a = parseFloat(document.getElementById(prefix + i).value) || 0;
-    const facesId = (prefix === 'areaPcs') ? ('facesPcs' + i) : ('faces' + i);
-    const f = parseFloat(document.getElementById(facesId).value) || 0;
-    total += a * f;
-  }
+  const containerId = (prefix === 'areaPcs') ? 'areaPcsRowsContainer' : 'areaRowsContainer';
 
-  if (prefix === 'area') {
-    for (let i = 1; i <= 2; i++) {
-      const len = parseFloat(document.getElementById('tapeLength' + i).value) || 0;
-      const wid = parseFloat(document.getElementById('tapeWidth' + i).value) || 0;
-      const f = parseFloat(document.getElementById('tapeFaces' + i).value) || 0;
-      total += len * wid * f;
-    }
-  }
+  getAreaRows(containerId).forEach(row => {
+    const l = parseFloat(row.querySelector('.length-input').value) || 0;
+    const w = parseFloat(row.querySelector('.width-input').value) || 0;
+    const f = parseFloat(row.querySelector('.faces-input').value) || 0;
+    total += l * w * f;
+  });
+
+  return total;
+}
+
+function getWeightedArea() {
+  const thicknessList = getThicknessList();
+  const defaultThickness = thicknessList.length > 0 ? thicknessList[0].value : 0;
+  let total = 0;
+
+  getAreaRows('areaRowsContainer').forEach(row => {
+    const l = parseFloat(row.querySelector('.length-input').value) || 0;
+    const w = parseFloat(row.querySelector('.width-input').value) || 0;
+    const f = parseFloat(row.querySelector('.faces-input').value) || 0;
+    const selId = row.querySelector('.thickness-sel').value;
+    const matched = thicknessList.find(t => t.id === selId);
+    const th = matched ? matched.value : defaultThickness;
+    total += l * w * f * th;
+  });
 
   return total;
 }
@@ -477,7 +521,8 @@ function calculate() {
 
   if (plateType === 'continuous') {
     totalArea = getTotalArea('area');
-    materialCost = totalArea * 0.1 * 0.0049 * goldPrice * 1.47 * thickness;
+    const weightedArea = getWeightedArea();
+    materialCost = weightedArea * 0.1 * 0.0049 * goldPrice * 1.47;
 
     const hourlyLabor = parseFloat(document.getElementById('hourlyLabor').value) || 0;
     const rpm = parseFloat(document.getElementById('rpm').value) || 0;
@@ -665,12 +710,17 @@ async function loadCustomerList() {
   }
 }
 
-document.querySelectorAll('input, select').forEach(el => {
-  el.addEventListener('input', calculate);
-  el.addEventListener('change', calculate);
+document.addEventListener('input', (e) => {
+  if (e.target.matches('input, select')) calculate();
+});
+document.addEventListener('change', (e) => {
+  if (e.target.matches('input, select')) calculate();
 });
 
 setType('continuous');
+addThicknessRow();
+addAreaRow('areaRowsContainer');
+addAreaRow('areaPcsRowsContainer');
 loadCustomerList();
 calculate();
 </script>
