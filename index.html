@@ -151,6 +151,11 @@
     <button id="tabBarrel" onclick="setType('barrel')">滾鍍</button>
   </div>
 
+  <div class="mode-switch" id="continuousSubModeSwitch" style="display:none;">
+    <button id="btnSubArea" class="active" onclick="setContinuousSubMode('area')">一般面積</button>
+    <button id="btnSubSheet" onclick="setContinuousSubMode('sheet')">板材電鍍</button>
+  </div>
+
   <div class="mode-switch">
     <button id="btnFixed" class="active" onclick="setProfitMode('fixed')">獲利金額（固定金額）</button>
     <button id="btnPercent" onclick="setProfitMode('percent')">獲利百分比</button>
@@ -173,6 +178,40 @@
     <div id="areaFieldWrap">
       <div id="areaRowsContainer"></div>
       <button type="button" onclick="addAreaRow('areaRowsContainer')" style="width:100%; padding:9px; margin-bottom:16px; border:1px dashed #b7bdd0; border-radius:8px; background:#f7f8fb; color:#4a5573; font-size:13px; cursor:pointer;">+ 新增面積</button>
+    </div>
+
+    <!-- 連續鍍：板材電鍍專用欄位 -->
+    <div id="sheetFields" style="display:none;">
+      <div class="field">
+        <label for="sheetMaterial">材料</label>
+        <select id="sheetMaterial" onchange="onSheetMaterialChange()">
+          <option value="8.96">銅（密度 8.96 g/cm³）</option>
+          <option value="2.70">鋁（密度 2.70 g/cm³）</option>
+          <option value="7.87">鐵（密度 7.87 g/cm³）</option>
+          <option value="7.93">不鏽鋼（密度 7.93 g/cm³）</option>
+          <option value="custom">自訂密度...</option>
+        </select>
+      </div>
+      <div class="field" id="sheetCustomDensityField" style="display:none;">
+        <label for="sheetCustomDensity">自訂密度 (g/cm³)</label>
+        <input type="number" id="sheetCustomDensity" placeholder="請輸入密度" step="any">
+      </div>
+      <div class="field" style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label for="sheetWidth">料寬 (mm)</label>
+          <input type="number" id="sheetWidth" placeholder="料寬" step="any">
+        </div>
+        <div style="flex:1;">
+          <label for="sheetThickness">板厚 (mm)</label>
+          <input type="number" id="sheetThickness" placeholder="板厚" step="any">
+        </div>
+      </div>
+      <div class="hint" id="metersPerKgHint" style="margin-bottom:16px;"></div>
+
+      <div id="sheetRowsContainer"></div>
+      <button type="button" onclick="addSheetRow()" style="width:100%; padding:9px; margin-bottom:16px; border:1px dashed #b7bdd0; border-radius:8px; background:#f7f8fb; color:#4a5573; font-size:13px; cursor:pointer;">+ 新增面積</button>
+
+      <div class="hint" id="sheetGoldConsumptionHint" style="margin-bottom:16px;"></div>
     </div>
 
     <!-- 滾鍍專用欄位 -->
@@ -224,10 +263,15 @@
         <label for="rpm">轉速</label>
         <input type="number" id="rpm" placeholder="請輸入轉速" step="any">
       </div>
-      <div class="field">
+      <div class="field" id="pitchFieldWrap">
         <label for="pitch">pitch</label>
         <input type="number" id="pitch" placeholder="請輸入 pitch" step="any">
         <div class="hint" id="laborCalcHint"></div>
+      </div>
+      <div class="field" id="pitchAutoWrap" style="display:none;">
+        <label>pitch（自動帶入：一公斤幾M）</label>
+        <div class="hint" id="pitchAutoHint" style="margin-top:0;"></div>
+        <div class="hint" id="laborCalcHintSheet"></div>
       </div>
     </div>
 
@@ -304,6 +348,7 @@
 <script>
 let plateType = 'continuous'; // continuous | hanging | barrel
 let profitMode = 'fixed'; // fixed | percent
+let continuousSubMode = 'area'; // area | sheet
 
 const formulaNotes = {
   continuous: '材料成本 = Σ(長×寬×幾面×套用的鍍金厚度) × 0.1 × 0.0049 × 金鹽價格 × 1.47（每組面積可分別套用厚度1或厚度2）<br>人工成本 = 每小時人工 ÷ (轉速 × 0.3 × 60 ÷ pitch)',
@@ -311,34 +356,54 @@ const formulaNotes = {
   barrel: '單件重量(g) = 密度 × 單件體積(mm³) ÷ 1000；pcs/kg = ceil(1000 ÷ 單件重量)（無條件進位）<br>單件材料成本 = Σ(長×寬×幾面) × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 鍍金厚度 ÷ 1000<br>材料成本 = pcs/kg × 單件材料成本<br>人工成本 = 每小時人工 ÷ 每小時幾籠 ÷ pcs/kg'
 };
 
+const sheetFormulaNote = '密度 × 料寬(mm) × 板厚(mm) = 每米重量(g)；一公斤幾M = 1000 ÷ 每米重量（即 pitch）<br>每列材料成本 = 鍍金料寬 × 幾面 × 一公斤幾M × 0.1 × 0.0049 × 金鹽價格 × 1.47 × 套用的鍍金厚度<br>材料成本 = 加總所有列；耗金量 = 材料成本 ÷ 金鹽價格<br>人工成本 = 每小時人工 ÷ (轉速 × 0.3 × 60 ÷ 一公斤幾M)';
+
 function setType(t) {
   plateType = t;
   document.getElementById('tabContinuous').classList.toggle('active', t === 'continuous');
   document.getElementById('tabHanging').classList.toggle('active', t === 'hanging');
   document.getElementById('tabBarrel').classList.toggle('active', t === 'barrel');
 
-  document.getElementById('areaFieldWrap').style.display = (t === 'barrel') ? 'none' : 'block';
+  document.getElementById('continuousSubModeSwitch').style.display = (t === 'continuous') ? 'flex' : 'none';
+
   document.getElementById('barrelFields').style.display = (t === 'barrel') ? 'block' : 'none';
 
   document.getElementById('continuousLaborFields').style.display = (t === 'continuous') ? 'block' : 'none';
   document.getElementById('hangingLaborFields').style.display = (t === 'hanging') ? 'block' : 'none';
 
+  const isContinuousArea = (t === 'continuous' && continuousSubMode === 'area');
+  const isContinuousSheet = (t === 'continuous' && continuousSubMode === 'sheet');
+
+  document.getElementById('areaFieldWrap').style.display = (t === 'hanging' || isContinuousArea) ? 'block' : 'none';
+  document.getElementById('sheetFields').style.display = isContinuousSheet ? 'block' : 'none';
+
+  document.getElementById('pitchFieldWrap').style.display = isContinuousSheet ? 'none' : 'block';
+  document.getElementById('pitchAutoWrap').style.display = isContinuousSheet ? 'block' : 'none';
+
   document.getElementById('singleThicknessField').style.display = (t === 'continuous') ? 'none' : 'block';
-  document.getElementById('dualThicknessFields').style.display = (t === 'continuous') ? 'block' : 'none';
+  document.getElementById('dualThicknessFields').style.display = (isContinuousArea || isContinuousSheet) ? 'block' : 'none';
   document.querySelectorAll('.thickness-sel-wrap').forEach(el => {
-    el.style.display = (t === 'continuous') ? 'block' : 'none';
+    el.style.display = (isContinuousArea || isContinuousSheet) ? 'block' : 'none';
   });
 
   document.getElementById('resultUnit').textContent = (t === 'barrel') ? ' / kg' : '';
   document.getElementById('laborLabel').textContent = (t === 'barrel') ? '人工成本 (每kg)' : '人工成本';
   document.getElementById('profitAmountLabel').textContent = (t === 'barrel') ? '獲利金額 (每kg)' : '獲利金額';
 
+  const noteBase = isContinuousSheet ? sheetFormulaNote : formulaNotes[t];
   document.getElementById('formulaNote').innerHTML =
     (profitMode === 'fixed'
-      ? formulaNotes[t] + '<br>最終價格 = 材料成本 + 人工成本 + 獲利金額'
-      : formulaNotes[t] + '<br>最終價格 = (材料成本 + 人工成本) × (1 + 獲利百分比 ÷ 100)');
+      ? noteBase + '<br>最終價格 = 材料成本 + 人工成本 + 獲利金額'
+      : noteBase + '<br>最終價格 = (材料成本 + 人工成本) × (1 + 獲利百分比 ÷ 100)');
 
   calculate();
+}
+
+function setContinuousSubMode(m) {
+  continuousSubMode = m;
+  document.getElementById('btnSubArea').classList.toggle('active', m === 'area');
+  document.getElementById('btnSubSheet').classList.toggle('active', m === 'sheet');
+  setType('continuous');
 }
 
 function setProfitMode(m) {
@@ -371,6 +436,20 @@ function getDensity() {
   const sel = document.getElementById('material').value;
   if (sel === 'custom') {
     return parseFloat(document.getElementById('customDensity').value) || 0;
+  }
+  return parseFloat(sel) || 0;
+}
+
+function onSheetMaterialChange() {
+  const sel = document.getElementById('sheetMaterial').value;
+  document.getElementById('sheetCustomDensityField').style.display = (sel === 'custom') ? 'block' : 'none';
+  calculate();
+}
+
+function getSheetDensity() {
+  const sel = document.getElementById('sheetMaterial').value;
+  if (sel === 'custom') {
+    return parseFloat(document.getElementById('sheetCustomDensity').value) || 0;
   }
   return parseFloat(sel) || 0;
 }
@@ -537,6 +616,86 @@ function getWeightedArea() {
   return total;
 }
 
+let sheetRowCounter = 0;
+
+function addSheetRow() {
+  sheetRowCounter++;
+  const container = document.getElementById('sheetRowsContainer');
+
+  const row = document.createElement('div');
+  row.className = 'field sheet-row';
+  row.style.display = 'flex';
+  row.style.gap = '8px';
+  row.style.alignItems = 'flex-end';
+
+  row.innerHTML = `
+    <div style="flex:2;">
+      <label>鍍金料寬 (mm)</label>
+      <input type="number" class="sheet-platingwidth-input" placeholder="鍍金料寬" step="any">
+    </div>
+    <div style="flex:1;">
+      <label>幾面</label>
+      <input type="number" class="sheet-faces-input" placeholder="幾面" step="any">
+    </div>
+    <div class="thickness-sel-wrap" style="flex:1;">
+      <label>套用厚度</label>
+      <select class="thickness-sel"></select>
+    </div>
+    <div style="flex:0 0 auto;">
+      <button type="button" class="remove-sheet-row-btn" style="padding:10px 12px; border:1px solid #e2b4b4; border-radius:8px; background:#fdf2f2; color:#c0392b; cursor:pointer; font-size:14px;">×</button>
+    </div>
+  `;
+
+  container.appendChild(row);
+
+  row.querySelector('.remove-sheet-row-btn').addEventListener('click', () => {
+    if (container.children.length > 1) {
+      row.remove();
+      calculate();
+    }
+  });
+
+  refreshThicknessSelectors();
+  calculate();
+}
+
+function getSheetRows() {
+  return Array.from(document.querySelectorAll('#sheetRowsContainer .sheet-row'));
+}
+
+function computeSheetMetersPerKg() {
+  const density = getSheetDensity();
+  const sheetWidth = parseFloat(document.getElementById('sheetWidth').value) || 0;
+  const sheetThickness = parseFloat(document.getElementById('sheetThickness').value) || 0;
+  const weightPerMeterG = density * sheetWidth * sheetThickness;
+  const metersPerKg = weightPerMeterG > 0 ? 1000 / weightPerMeterG : 0;
+  return { weightPerMeterG, metersPerKg };
+}
+
+function computeSheetTotals(goldPrice, metersPerKg) {
+  const thicknessList = getThicknessList();
+  const defaultThickness = thicknessList.length > 0 ? thicknessList[0].value : 0;
+
+  let totalMaterialCost = 0;
+  let totalArea = 0;
+
+  getSheetRows().forEach(row => {
+    const platingWidth = parseFloat(row.querySelector('.sheet-platingwidth-input').value) || 0;
+    const faces = parseFloat(row.querySelector('.sheet-faces-input').value) || 0;
+    const selId = row.querySelector('.thickness-sel').value;
+    const matched = thicknessList.find(t => t.id === selId);
+    const platingThickness = matched ? matched.value : defaultThickness;
+
+    const rowMaterialCost = platingWidth * faces * metersPerKg * 0.1 * 0.0049 * goldPrice * 1.47 * platingThickness;
+    const rowArea = platingWidth * faces * metersPerKg;
+
+    totalMaterialCost += rowMaterialCost;
+    totalArea += rowArea;
+  });
+
+  return { materialCost: totalMaterialCost, totalArea: totalArea };
+}
+
 function calculate() {
   const goldPrice = parseFloat(document.getElementById('goldPrice').value) || 0;
   const thickness = parseFloat(document.getElementById('thickness').value) || 0;
@@ -549,21 +708,49 @@ function calculate() {
   let hourlyCapacityLabel = 'pcs/hr';
   let hourlyOutputRate = 0;
 
-  if (plateType === 'continuous') {
-    totalArea = getTotalArea('area');
-    const weightedArea = getWeightedArea();
-    materialCost = weightedArea * 0.1 * 0.0049 * goldPrice * 1.47;
+  let isSheetMode = false;
 
+  if (plateType === 'continuous') {
     const hourlyLabor = parseFloat(document.getElementById('hourlyLabor').value) || 0;
     const rpm = parseFloat(document.getElementById('rpm').value) || 0;
-    const pitch = parseFloat(document.getElementById('pitch').value) || 0;
-    const throughput = pitch > 0 ? (rpm * 0.3 * 60 / pitch) : 0;
-    labor = throughput > 0 ? hourlyLabor / throughput : 0;
-    hourlyCapacity = throughput;
-    hourlyOutputRate = throughput;
 
-    document.getElementById('laborCalcHint').textContent =
-      throughput > 0 ? `產能約 ${fmt(throughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
+    if (continuousSubMode === 'sheet') {
+      isSheetMode = true;
+      const { weightPerMeterG, metersPerKg } = computeSheetMetersPerKg();
+      const pitch = metersPerKg;
+      const throughput = pitch > 0 ? (rpm * 0.3 * 60 / pitch) : 0;
+      labor = throughput > 0 ? hourlyLabor / throughput : 0;
+      hourlyCapacity = throughput;
+      hourlyOutputRate = throughput;
+
+      document.getElementById('metersPerKgHint').textContent =
+        weightPerMeterG > 0 ? `每米重量約 ${fmt(weightPerMeterG, 3)} g，一公斤約 ${fmt(metersPerKg, 3)} M（即 pitch）` : '';
+      document.getElementById('pitchAutoHint').textContent =
+        metersPerKg > 0 ? `pitch = ${fmt(metersPerKg, 3)}` : '尚未計算出 pitch';
+      document.getElementById('laborCalcHintSheet').textContent =
+        throughput > 0 ? `產能約 ${fmt(throughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
+
+      const sheetTotals = computeSheetTotals(goldPrice, metersPerKg);
+      materialCost = sheetTotals.materialCost;
+      totalArea = sheetTotals.totalArea;
+      const sheetGoldConsumption = goldPrice > 0 ? (materialCost / goldPrice) : 0;
+
+      document.getElementById('sheetGoldConsumptionHint').textContent =
+        totalArea > 0 ? `合計耗金量：${fmt(sheetGoldConsumption, 4)}` : '';
+    } else {
+      const pitch = parseFloat(document.getElementById('pitch').value) || 0;
+      const throughput = pitch > 0 ? (rpm * 0.3 * 60 / pitch) : 0;
+      labor = throughput > 0 ? hourlyLabor / throughput : 0;
+      hourlyCapacity = throughput;
+      hourlyOutputRate = throughput;
+
+      document.getElementById('laborCalcHint').textContent =
+        throughput > 0 ? `產能約 ${fmt(throughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
+
+      totalArea = getTotalArea('area');
+      const weightedArea = getWeightedArea();
+      materialCost = weightedArea * 0.1 * 0.0049 * goldPrice * 1.47;
+    }
   } else if (plateType === 'hanging') {
     totalArea = getTotalArea('area');
     const hourlyLaborHang = parseFloat(document.getElementById('hourlyLaborHang').value) || 0;
@@ -621,7 +808,7 @@ function calculate() {
   let breakdownHtml = breakdownExtra;
   let profitAmountFinal = 0;
 
-  const goldConsumption = goldPrice > 0 ? materialCost / goldPrice / 1.47 : 0;
+  const goldConsumption = goldPrice > 0 ? (isSheetMode ? materialCost / goldPrice : materialCost / goldPrice / 1.47) : 0;
   const goldConsumptionHtml = `耗金量：<span class="num">${fmt(goldConsumption, 4)}</span><br>`;
 
   if (profitMode === 'fixed') {
@@ -682,15 +869,81 @@ function calculate() {
   document.getElementById('breakdown').innerHTML = breakdownHtml;
 
   lastResult = {
-    plateType: ({continuous: '連續鍍', hanging: '掛鍍', barrel: '滾鍍'})[plateType],
+    plateType: ({continuous: '連續鍍', hanging: '掛鍍', barrel: '滾鍍'})[plateType] +
+      (plateType === 'continuous' ? `（${continuousSubMode === 'sheet' ? '板材電鍍' : '一般面積'}）` : ''),
     materialCost: Math.round(materialCost * 100) / 100,
     labor: Math.round(labor * 100) / 100,
     profitDisplay: profitMode === 'fixed'
       ? Math.round(profitAmountFinal * 100) / 100
       : (parseFloat(document.getElementById('profitPercent').value) || 0) + '%',
     finalPrice: Math.round(finalPrice * 100) / 100,
-    goldConsumption: Math.round(goldConsumption * 10000) / 10000
+    goldConsumption: Math.round(goldConsumption * 10000) / 10000,
+    totalArea: Math.round(totalArea * 100) / 100,
+    hourlyCapacity: Math.round(hourlyCapacity * 100) / 100 + ' ' + hourlyCapacityLabel,
+    hourlyProfit: Math.round(hourlyProfit * 100) / 100,
+    adjustedPrice: adjustedPrice > 0 ? Math.round(adjustedPrice * 100) / 100 : '',
+    adjustedMargin: adjustedPrice > 0 ? Math.round(adjustedMargin * 10) / 10 + '%' : '',
+    details: buildDetailsText()
   };
+}
+
+function buildDetailsText() {
+  const lines = [];
+
+  const thicknessList = getThicknessList();
+  if (thicknessList.length > 0) {
+    lines.push('鍍金厚度：' + thicknessList.map(t => `${t.label}=${t.value}`).join('、'));
+  }
+
+  if (plateType === 'continuous' && continuousSubMode === 'area') {
+    getAreaRows('areaRowsContainer').forEach((row, idx) => {
+      const l = row.querySelector('.length-input').value || '';
+      const w = row.querySelector('.width-input').value || '';
+      const f = row.querySelector('.faces-input').value || '';
+      const selId = row.querySelector('.thickness-sel').value;
+      const matched = thicknessList.find(t => t.id === selId);
+      const thLabel = matched ? matched.label : '';
+      lines.push(`面積${idx + 1}：長${l}×寬${w}×${f}面，套用${thLabel}`);
+    });
+    lines.push(`轉速：${document.getElementById('rpm').value || ''}，pitch：${document.getElementById('pitch').value || ''}，每小時人工：${document.getElementById('hourlyLabor').value || ''}`);
+  } else if (plateType === 'continuous' && continuousSubMode === 'sheet') {
+    const materialSel = document.getElementById('sheetMaterial').value;
+    const materialLabel = document.getElementById('sheetMaterial').selectedOptions[0].text;
+    lines.push(`板材材料：${materialLabel}${materialSel === 'custom' ? '（' + document.getElementById('sheetCustomDensity').value + ' g/cm³）' : ''}`);
+    lines.push(`料寬：${document.getElementById('sheetWidth').value || ''} mm，板厚：${document.getElementById('sheetThickness').value || ''} mm`);
+    getSheetRows().forEach((row, idx) => {
+      const pw = row.querySelector('.sheet-platingwidth-input').value || '';
+      const f = row.querySelector('.sheet-faces-input').value || '';
+      const selId = row.querySelector('.thickness-sel').value;
+      const matched = thicknessList.find(t => t.id === selId);
+      const thLabel = matched ? matched.label : '';
+      lines.push(`鍍金料寬${idx + 1}：${pw} mm × ${f}面，套用${thLabel}`);
+    });
+    lines.push(`轉速：${document.getElementById('rpm').value || ''}，每小時人工：${document.getElementById('hourlyLabor').value || ''}`);
+  } else if (plateType === 'hanging') {
+    getAreaRows('areaRowsContainer').forEach((row, idx) => {
+      const l = row.querySelector('.length-input').value || '';
+      const w = row.querySelector('.width-input').value || '';
+      const f = row.querySelector('.faces-input').value || '';
+      lines.push(`面積${idx + 1}：長${l}×寬${w}×${f}面`);
+    });
+    lines.push(`鍍金厚度：${document.getElementById('thickness').value || ''}`);
+    lines.push(`長：${document.getElementById('lengthDim').value || ''}，短：${document.getElementById('widthDim').value || ''}`);
+    lines.push(`每小時鍍幾掛：${document.getElementById('racksPerHour').value || ''}，每次掛數：${document.getElementById('racksPerBatch').value || ''}，每小時人工：${document.getElementById('hourlyLaborHang').value || ''}`);
+  } else if (plateType === 'barrel') {
+    const materialLabel = document.getElementById('material').selectedOptions[0].text;
+    lines.push(`滾鍍材料：${materialLabel}`);
+    lines.push(`鍍金厚度：${document.getElementById('thickness').value || ''}，單件體積：${document.getElementById('volume').value || ''} mm³`);
+    getAreaRows('areaPcsRowsContainer').forEach((row, idx) => {
+      const l = row.querySelector('.length-input').value || '';
+      const w = row.querySelector('.width-input').value || '';
+      const f = row.querySelector('.faces-input').value || '';
+      lines.push(`單件面積${idx + 1}：長${l}×寬${w}×${f}面`);
+    });
+    lines.push(`每小時幾籠：${document.getElementById('barrelsPerHour').value || ''}，每小時人工：${document.getElementById('hourlyLaborBarrel').value || ''}`);
+  }
+
+  return lines.join('\n');
 }
 
 let lastResult = {};
@@ -770,6 +1023,7 @@ setType('continuous');
 addThicknessRow();
 addAreaRow('areaRowsContainer');
 addAreaRow('areaPcsRowsContainer');
+addSheetRow();
 loadCustomerList();
 calculate();
 </script>
