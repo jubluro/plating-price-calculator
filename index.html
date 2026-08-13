@@ -156,7 +156,12 @@
     <button id="btnSubSheet" onclick="setContinuousSubMode('sheet')">板材電鍍</button>
   </div>
 
-  <div class="mode-switch">
+  <div class="mode-switch" id="hangingPricingSwitch" style="display:none;">
+    <button id="btnHangingStandard" class="active" onclick="setHangingPricingMode('standard')">標準報價</button>
+    <button id="btnHangingMultiplier" onclick="setHangingPricingMode('multiplier')">倍率×折扣報價</button>
+  </div>
+
+  <div class="mode-switch" id="mode-switch-profit">
     <button id="btnFixed" class="active" onclick="setProfitMode('fixed')">獲利金額（固定金額）</button>
     <button id="btnPercent" onclick="setProfitMode('percent')">獲利百分比</button>
   </div>
@@ -306,6 +311,20 @@
       <input type="number" id="labor" placeholder="請輸入人工成本" step="any">
     </div>
 
+    <div class="field" id="multiplierPricingFields" style="display:none;">
+      <div class="field" style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label for="priceMultiplier">倍率</label>
+          <input type="number" id="priceMultiplier" placeholder="例如：2" step="any">
+        </div>
+        <div style="flex:1;">
+          <label for="priceDiscount">折扣</label>
+          <input type="number" id="priceDiscount" placeholder="例如：0.9 代表打9折" step="any">
+        </div>
+      </div>
+      <div class="hint">報價 = 原料成本 × 倍率 × 折扣（折扣直接輸入小數，例如打9折輸入0.9）</div>
+    </div>
+
     <div class="field" id="profitFixedField">
       <div style="display:flex; gap:8px; margin-bottom:8px;">
         <button type="button" id="btnProfitByAmount" class="fixed-profit-input-btn active" onclick="setFixedProfitInputMode('amount')" style="flex:1; padding:8px; font-size:13px; border:1px solid #d5d7dc; border-radius:8px; background:#fff; cursor:pointer;">輸入獲利金額</button>
@@ -328,7 +347,7 @@
       <div class="hint">套用於「材料成本 + 人工成本」之總和</div>
     </div>
 
-    <div class="field">
+    <div class="field" id="adjustedPriceFieldWrap">
       <label for="adjustedPrice">調整後報價</label>
       <input type="number" id="adjustedPrice" placeholder="可手動輸入調整後的報價（選填）" step="any">
     </div>
@@ -349,6 +368,7 @@
 let plateType = 'continuous'; // continuous | hanging | barrel
 let profitMode = 'fixed'; // fixed | percent
 let continuousSubMode = 'area'; // area | sheet
+let hangingPricingMode = 'standard'; // standard | multiplier
 
 const formulaNotes = {
   continuous: '材料成本 = Σ(長×寬×幾面×套用的鍍金厚度) × 0.1 × 0.0049 × 金鹽價格 × 1.47（每組面積可分別套用厚度1或厚度2）<br>人工成本 = 每小時人工 ÷ (轉速 × 0.3 × 60 ÷ pitch)',
@@ -365,11 +385,14 @@ function setType(t) {
   document.getElementById('tabBarrel').classList.toggle('active', t === 'barrel');
 
   document.getElementById('continuousSubModeSwitch').style.display = (t === 'continuous') ? 'flex' : 'none';
+  document.getElementById('hangingPricingSwitch').style.display = (t === 'hanging') ? 'flex' : 'none';
+
+  const isHangingMultiplier = (t === 'hanging' && hangingPricingMode === 'multiplier');
 
   document.getElementById('barrelFields').style.display = (t === 'barrel') ? 'block' : 'none';
 
   document.getElementById('continuousLaborFields').style.display = (t === 'continuous') ? 'block' : 'none';
-  document.getElementById('hangingLaborFields').style.display = (t === 'hanging') ? 'block' : 'none';
+  document.getElementById('hangingLaborFields').style.display = (t === 'hanging' && !isHangingMultiplier) ? 'block' : 'none';
 
   const isContinuousArea = (t === 'continuous' && continuousSubMode === 'area');
   const isContinuousSheet = (t === 'continuous' && continuousSubMode === 'sheet');
@@ -386,15 +409,26 @@ function setType(t) {
     el.style.display = (isContinuousArea || isContinuousSheet) ? 'block' : 'none';
   });
 
+  document.getElementById('multiplierPricingFields').style.display = isHangingMultiplier ? 'block' : 'none';
+  document.getElementById('profitFixedField').style.display = (!isHangingMultiplier && profitMode === 'fixed') ? 'block' : 'none';
+  document.getElementById('profitPercentField').style.display = (!isHangingMultiplier && profitMode === 'percent') ? 'block' : 'none';
+  document.getElementById('adjustedPriceFieldWrap').style.display = 'block';
+  document.getElementById('mode-switch-profit').style.display = isHangingMultiplier ? 'none' : 'flex';
+
   document.getElementById('resultUnit').textContent = (t === 'barrel') ? ' / kg' : '';
   document.getElementById('laborLabel').textContent = (t === 'barrel') ? '人工成本 (每kg)' : '人工成本';
   document.getElementById('profitAmountLabel').textContent = (t === 'barrel') ? '獲利金額 (每kg)' : '獲利金額';
 
   const noteBase = isContinuousSheet ? sheetFormulaNote : formulaNotes[t];
-  document.getElementById('formulaNote').innerHTML =
-    (profitMode === 'fixed'
-      ? noteBase + '<br>最終價格 = 材料成本 + 人工成本 + 獲利金額'
-      : noteBase + '<br>最終價格 = (材料成本 + 人工成本) × (1 + 獲利百分比 ÷ 100)');
+  let formulaText = noteBase;
+  if (isHangingMultiplier) {
+    formulaText = noteBase + '<br>最終報價 = 原料成本 × 倍率 × 折扣';
+  } else if (profitMode === 'fixed') {
+    formulaText = noteBase + '<br>最終價格 = 材料成本 + 人工成本 + 獲利金額';
+  } else {
+    formulaText = noteBase + '<br>最終價格 = (材料成本 + 人工成本) × (1 + 獲利百分比 ÷ 100)';
+  }
+  document.getElementById('formulaNote').innerHTML = formulaText;
 
   calculate();
 }
@@ -404,6 +438,13 @@ function setContinuousSubMode(m) {
   document.getElementById('btnSubArea').classList.toggle('active', m === 'area');
   document.getElementById('btnSubSheet').classList.toggle('active', m === 'sheet');
   setType('continuous');
+}
+
+function setHangingPricingMode(m) {
+  hangingPricingMode = m;
+  document.getElementById('btnHangingStandard').classList.toggle('active', m === 'standard');
+  document.getElementById('btnHangingMultiplier').classList.toggle('active', m === 'multiplier');
+  setType('hanging');
 }
 
 function setProfitMode(m) {
@@ -811,7 +852,21 @@ function calculate() {
   const goldConsumption = goldPrice > 0 ? (isSheetMode ? materialCost / goldPrice : materialCost / goldPrice / 1.47) : 0;
   const goldConsumptionHtml = `耗金量：<span class="num">${fmt(goldConsumption, 4)}</span><br>`;
 
-  if (profitMode === 'fixed') {
+  const isHangingMultiplierActive = (plateType === 'hanging' && hangingPricingMode === 'multiplier');
+
+  if (isHangingMultiplierActive) {
+    const multiplier = parseFloat(document.getElementById('priceMultiplier').value) || 0;
+    const discountFactor = parseFloat(document.getElementById('priceDiscount').value) || 0;
+    finalPrice = materialCost * multiplier * discountFactor;
+    profitAmountFinal = finalPrice - materialCost - labor;
+
+    breakdownHtml += `
+      原料成本：<span class="num">${fmt(materialCost)}</span><br>
+      ${goldConsumptionHtml}
+      倍率：<span class="num">${fmt(multiplier)}</span><br>
+      折扣：<span class="num">${fmt(discountFactor)}</span>
+    `;
+  } else if (profitMode === 'fixed') {
     const subtotal = materialCost + labor;
     let profitAmount = 0;
 
@@ -870,12 +925,15 @@ function calculate() {
 
   lastResult = {
     plateType: ({continuous: '連續鍍', hanging: '掛鍍', barrel: '滾鍍'})[plateType] +
-      (plateType === 'continuous' ? `（${continuousSubMode === 'sheet' ? '板材電鍍' : '一般面積'}）` : ''),
+      (plateType === 'continuous' ? `（${continuousSubMode === 'sheet' ? '板材電鍍' : '一般面積'}）` : '') +
+      (isHangingMultiplierActive ? '（倍率×折扣）' : ''),
     materialCost: Math.round(materialCost * 100) / 100,
     labor: Math.round(labor * 100) / 100,
-    profitDisplay: profitMode === 'fixed'
-      ? Math.round(profitAmountFinal * 100) / 100
-      : (parseFloat(document.getElementById('profitPercent').value) || 0) + '%',
+    profitDisplay: isHangingMultiplierActive
+      ? `倍率${document.getElementById('priceMultiplier').value || ''}×折扣${document.getElementById('priceDiscount').value || ''}`
+      : (profitMode === 'fixed'
+        ? Math.round(profitAmountFinal * 100) / 100
+        : (parseFloat(document.getElementById('profitPercent').value) || 0) + '%'),
     finalPrice: Math.round(finalPrice * 100) / 100,
     goldConsumption: Math.round(goldConsumption * 10000) / 10000,
     totalArea: Math.round(totalArea * 100) / 100,
