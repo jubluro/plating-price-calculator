@@ -783,9 +783,12 @@ function computeSheetTotals(goldPrice, metersPerKg) {
   return { materialCost: totalMaterialCost, totalArea: totalArea };
 }
 
+let derivedLines = [];
 function calculate() {
   const goldPrice = parseFloat(document.getElementById('goldPrice').value) || 0;
   const thickness = parseFloat(document.getElementById('thickness').value) || 0;
+  derivedLines = [];
+  const D = t => derivedLines.push(t);
 
   let labor = 0;
   let materialCost = 0;
@@ -817,6 +820,9 @@ function calculate() {
       document.getElementById('laborCalcHintSheet').textContent =
         throughput > 0 ? `產能約 ${fmt(throughput, 2)} pcs/hr，人工成本 ${fmt(labor, 4)}` : '';
 
+      D(`每米重量：${fmt(weightPerMeterG, 3)} g`);
+      D(`1公斤約：${fmt(metersPerKg, 3)} M（pitch）`);
+      D(`每小時產能：${fmt(throughput, 2)} pcs/hr`);
       const sheetTotals = computeSheetTotals(goldPrice, metersPerKg);
       materialCost = sheetTotals.materialCost;
       totalArea = sheetTotals.totalArea;
@@ -836,6 +842,9 @@ function calculate() {
 
       totalArea = getTotalArea('area');
       const weightedArea = getWeightedArea();
+      D(`pitch：${fmt(pitch, 3)}`);
+      D(`每小時產能：${fmt(throughput, 2)} pcs/hr`);
+      D(`加權面積（面積×鍍金厚度）：${fmt(weightedArea, 4)}`);
       materialCost = weightedArea * 0.1 * 0.0049 * goldPrice * 1.47;
     }
   } else if (plateType === 'hanging') {
@@ -853,6 +862,8 @@ function calculate() {
     hourlyCapacity = hangThroughput;
     hourlyOutputRate = hangThroughput;
 
+    D(`長邊數量：${lengthCount}，短邊數量：${widthCount}，每掛 pcs 數：${pcsPerRack}`);
+    D(`每小時產能：${fmt(hangThroughput, 2)} pcs/hr`);
     document.getElementById('pcsPerRackHint').textContent =
       pcsPerRack > 0 ? `長邊數量 ${fmt(lengthCount, 0)} × 短邊數量 ${fmt(widthCount, 0)} = 每掛 ${fmt(pcsPerRack, 0)} pcs` : '';
 
@@ -874,6 +885,11 @@ function calculate() {
     hourlyOutputRate = barrelsPerHour; // 材料成本/獲利皆以每kg計算，換算每小時獲利要用kg/hr
     totalArea = areaPcs;
 
+    D(`材料密度：${density} g/cm³`);
+    D(`單件重量：${fmt(unitWeightG, 3)} g`);
+    D(`每kg件數：${fmt(pcsPerKg, 0)} pcs（無條件進位）`);
+    D(`單件材料成本：${fmt(unitMaterialCost, 4)}`);
+    D(`每小時產能：${fmt(hourlyCapacity, 2)} pcs/hr（${fmt(barrelsPerHour, 2)} kg/hr）`);
     document.getElementById('weightHint').textContent =
       unitWeightG > 0 ? `單件重量約 ${fmt(unitWeightG, 3)} g，約 ${fmt(pcsPerKg, 0)} pcs/kg` : '';
 
@@ -904,6 +920,7 @@ function calculate() {
     const multiplier = parseFloat(document.getElementById('priceMultiplier').value) || 0;
     const discountFactor = parseFloat(document.getElementById('priceDiscount').value) || 0;
     finalPrice = materialCost * multiplier * discountFactor;
+    D(`報價方式：原料成本×倍率${multiplier}×折扣${discountFactor}`);
     profitAmountFinal = finalPrice - materialCost - labor;
 
     breakdownHtml += `
@@ -925,6 +942,10 @@ function calculate() {
       finalPrice = subtotal + profitAmount;
     }
     profitAmountFinal = profitAmount;
+    D(fixedProfitInputMode === 'margin'
+      ? `獲利方式：固定獲利，輸入目標毛利率 ${document.getElementById('profitMarginTarget').value || 0}%`
+      : `獲利方式：固定獲利，輸入獲利金額 ${profitAmount}`);
+    D(`毛利率：${fmt(finalPrice > 0 ? profitAmount / finalPrice * 100 : 0, 1)}%`);
 
     const profitPercentDisplay = finalPrice > 0 ? (profitAmount / finalPrice * 100) : 0;
     breakdownHtml += `
@@ -938,6 +959,7 @@ function calculate() {
     const profitPercent = parseFloat(document.getElementById('profitPercent').value) || 0;
     const subtotal = materialCost + labor;
     finalPrice = subtotal * (1 + profitPercent / 100);
+    D(`獲利方式：獲利百分比 ${profitPercent}%（套用在材料+人工）`);
     breakdownHtml += `
       材料成本：<span class="num">${fmt(materialCost)}</span><br>
       ${goldConsumptionHtml}
@@ -993,6 +1015,7 @@ function calculate() {
 
 function buildDetailsText() {
   const lines = [];
+  lines.push('金鹽價：' + (document.getElementById('goldPrice').value || ''));
 
   const thicknessList = getThicknessList();
   if (thicknessList.length > 0) {
@@ -1047,6 +1070,7 @@ function buildDetailsText() {
     lines.push(`每小時幾籠：${document.getElementById('barrelsPerHour').value || ''}，每小時人工：${document.getElementById('hourlyLaborBarrel').value || ''}`);
   }
 
+  if (derivedLines.length) { lines.push('── 計算帶出的資訊 ──'); derivedLines.forEach(t => lines.push(t)); }
   return lines.join('\n');
 }
 
