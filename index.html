@@ -126,12 +126,35 @@
     color: #999;
     line-height: 1.6;
   }
+
+  body.wide { max-width: 1100px; }
+  .view-switch { display:flex; gap:8px; margin-bottom:16px; }
+  .view-switch button { flex:1; padding:10px; border:1px solid #c9ccd3; background:#fff; border-radius:8px; font-size:15px; cursor:pointer; font-weight:600; color:#444; }
+  .view-switch button.active { background:#2a4fd8; border-color:#2a4fd8; color:#fff; }
+  .h-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; align-items:center; }
+  .h-toolbar input, .h-toolbar select { padding:8px 10px; border:1px solid #c9ccd3; border-radius:6px; font-size:14px; }
+  .h-toolbar button { padding:8px 14px; border:none; border-radius:6px; background:#2a4fd8; color:#fff; cursor:pointer; font-size:14px; font-weight:600; }
+  .h-wrap { overflow-x:auto; background:#fff; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  table.h-table { border-collapse:collapse; width:100%; font-size:13px; white-space:nowrap; }
+  table.h-table th { background:#eef0f4; text-align:left; padding:8px 10px; position:sticky; top:0; cursor:pointer; user-select:none; }
+  table.h-table td { padding:8px 10px; border-top:1px solid #eceef2; }
+  table.h-table tr.h-row:hover { background:#f6f8ff; cursor:pointer; }
+  table.h-table td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .h-detail { white-space:pre-wrap; background:#fafbfc; padding:12px 16px; font-size:13px; line-height:1.6; color:#333; }
+  #historyStatus { font-size:13px; color:#666; margin:8px 0; }
 </style>
 </head>
 <body>
 
   <h1>電鍍價格計算機</h1>
   <p class="sub">輸入參數，自動計算電鍍報價</p>
+
+  <div class="view-switch">
+    <button id="viewCalcBtn" class="active" onclick="setView('calc')">計算報價</button>
+    <button id="viewHistBtn" onclick="setView('history')">歷史報價</button>
+  </div>
+
+  <div id="calcView">
 
   <div class="card" style="margin-bottom: 12px;">
     <div class="field" style="margin-bottom: 12px;">
@@ -373,6 +396,19 @@
   </div>
 
   <div class="formula-note" id="formulaNote"></div>
+  </div><!-- /calcView -->
+
+  <div id="historyView" style="display:none;">
+    <div class="h-toolbar">
+      <input type="text" id="hCustomer" list="customerList" placeholder="客戶名稱（可留空）" oninput="renderHistory()">
+      <input type="text" id="hPart" placeholder="料號（可留空）" oninput="renderHistory()">
+      <select id="hType" onchange="renderHistory()"><option value="">全部鍍法</option></select>
+      <button onclick="loadHistory()">重新讀取</button>
+    </div>
+    <div id="historyStatus"></div>
+    <div class="h-wrap"><table class="h-table"><thead id="hHead"></thead><tbody id="hBody"></tbody></table></div>
+    <div style="font-size:12px;color:#888;margin-top:8px;">點選一列可展開詳細明細；點欄位標題可排序。</div>
+  </div>
 
 <script>
 let plateType = 'continuous'; // continuous | hanging | barrel
@@ -1059,6 +1095,109 @@ async function saveToSheet() {
     statusEl.textContent = '儲存失敗（可能是網路或部署設定問題）：' + err.message;
     statusEl.style.color = '#c0392b';
   }
+}
+
+
+// ===== 歷史報價 =====
+let historyRows = [];
+let historySort = { key: 'time', dir: -1 };
+const H_COLS = [
+  ['time','時間'],['customer','客戶'],['part','料號'],['quoteNo','第幾次'],['type','鍍法'],
+  ['material','材料成本',1],['labor','人工成本',1],['profit','獲利'],['final','最終報價',1],
+  ['adjPrice','調整後報價',1],['adjMargin','調整後毛利率'],['gold','耗金量',1],['area','總面積',1],
+  ['capacity','每小時產能'],['hourlyProfit','每小時獲利',1]
+];
+
+function setView(v) {
+  const hist = v === 'history';
+  document.getElementById('calcView').style.display = hist ? 'none' : '';
+  document.getElementById('historyView').style.display = hist ? '' : 'none';
+  document.getElementById('viewCalcBtn').classList.toggle('active', !hist);
+  document.getElementById('viewHistBtn').classList.toggle('active', hist);
+  document.body.classList.toggle('wide', hist);
+  if (hist && !historyRows.length) loadHistory();
+}
+
+function normalizeQuoteRow(r) {
+  // r: 依 Sheet 欄位 A..P 的陣列。舊資料只有 A..J（J=第幾次報價）
+  const hasNew = r.slice(10).some(v => v !== '' && v !== null);
+  if (hasNew) {
+    return { time:r[0], customer:r[1], part:r[2], type:r[3], material:r[4], labor:r[5], profit:r[6], final:r[7],
+      gold:r[8], area:r[9], capacity:r[10], hourlyProfit:r[11], adjPrice:r[12], adjMargin:r[13], details:r[14], quoteNo:r[15] };
+  }
+  return { time:r[0], customer:r[1], part:r[2], type:r[3], material:r[4], labor:r[5], profit:r[6], final:r[7],
+    gold:r[8], area:'', capacity:'', hourlyProfit:'', adjPrice:'', adjMargin:'', details:'', quoteNo:r[9] };
+}
+
+async function loadHistory() {
+  const st = document.getElementById('historyStatus');
+  st.textContent = '讀取中…';
+  try {
+    const res = await fetch(WEBAPP_URL + '?action=quotes', { method: 'GET' });
+    const result = await res.json();
+    if (result.status !== 'ok' || !Array.isArray(result.rows)) {
+      st.textContent = '讀取失敗：' + (result.message || '回傳格式不正確（請確認 Apps Script 已重新部署新版本）');
+      return;
+    }
+    historyRows = result.rows.map(normalizeQuoteRow);
+    const types = [...new Set(historyRows.map(r => r.type).filter(Boolean))];
+    const sel = document.getElementById('hType');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">全部鍍法</option>' + types.map(t => `<option>${t}</option>`).join('');
+    sel.value = types.includes(cur) ? cur : '';
+    renderHistory();
+  } catch (err) {
+    st.textContent = '讀取失敗：' + err.message;
+  }
+}
+
+function fmtTime(v) {
+  const d = new Date(v);
+  if (isNaN(d)) return v || '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function escHtml(x) { return String(x ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function cellText(key, v, isNum) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (key === 'time') return fmtTime(v);
+  if (isNum && !isNaN(parseFloat(v))) return (Math.round(parseFloat(v) * 10000) / 10000).toLocaleString();
+  if (key === 'adjMargin' && typeof v === 'number') return (v * 100).toFixed(1) + '%';
+  return v;
+}
+
+function sortHistory(key) {
+  historySort = { key, dir: historySort.key === key ? -historySort.dir : 1 };
+  renderHistory();
+}
+
+function renderHistory() {
+  const c = document.getElementById('hCustomer').value.trim().toLowerCase();
+  const p = document.getElementById('hPart').value.trim().toLowerCase();
+  const t = document.getElementById('hType').value;
+  let rows = historyRows.filter(r =>
+    (!c || String(r.customer).toLowerCase().includes(c)) &&
+    (!p || String(r.part).toLowerCase().includes(p)) &&
+    (!t || r.type === t));
+  const k = historySort.key, d = historySort.dir;
+  rows = rows.slice().sort((a, b) => {
+    let x = a[k], y = b[k];
+    if (k === 'time') { x = new Date(x).getTime() || 0; y = new Date(y).getTime() || 0; }
+    else if (!isNaN(parseFloat(x)) && !isNaN(parseFloat(y))) { x = parseFloat(x); y = parseFloat(y); }
+    return (x > y ? 1 : x < y ? -1 : 0) * d;
+  });
+  document.getElementById('hHead').innerHTML = '<tr>' +
+    H_COLS.map(([key, label]) => `<th onclick="sortHistory('${key}')">${label}${historySort.key===key ? (historySort.dir>0?' ▲':' ▼') : ''}</th>`).join('') + '</tr>';
+  document.getElementById('hBody').innerHTML = rows.map((r, i) =>
+    `<tr class="h-row" onclick="toggleDetail(${i})">` +
+    H_COLS.map(([key,, num]) => `<td class="${num?'num':''}">${escHtml(cellText(key, r[key], num))}</td>`).join('') + '</tr>' +
+    `<tr id="hd${i}" style="display:none;"><td colspan="${H_COLS.length}"><div class="h-detail">${escHtml(r.details || '（此筆為舊版資料，沒有詳細明細）')}</div></td></tr>`
+  ).join('') || `<tr><td colspan="${H_COLS.length}" style="text-align:center;color:#888;padding:24px;">沒有符合的報價</td></tr>`;
+  document.getElementById('historyStatus').textContent = `共 ${rows.length} 筆（全部 ${historyRows.length} 筆）`;
+}
+function toggleDetail(i) {
+  const el = document.getElementById('hd' + i);
+  el.style.display = el.style.display === 'none' ? '' : 'none';
 }
 
 async function loadCustomerList() {
